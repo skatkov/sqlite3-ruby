@@ -424,6 +424,24 @@ class IntegrationTestCase < SQLite3::TestCase
     assert_predicate r, :closed?
   end
 
+  def test_query_closes_statement_when_execute_raises
+    prepared = []
+    @db.define_singleton_method(:prepare) do |sql, &block|
+      if block
+        super(sql) do |stmt|
+          prepared << stmt
+          block.call(stmt)
+        end
+      else
+        super(sql).tap { |stmt| prepared << stmt }
+      end
+    end
+
+    assert_raises(RuntimeError) { @db.query("select ?", [Object.new]) }
+    assert_raises(RuntimeError) { @db.query("select ?", [Object.new]) { |_| } }
+    assert_equal [true, true], prepared.map(&:closed?)
+  end
+
   def test_get_first_row_no_bind_no_match
     result = @db.get_first_row("select * from foo where a=100")
     assert_nil result
