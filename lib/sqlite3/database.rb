@@ -350,16 +350,15 @@ module SQLite3
     # with a block, +close+ will be invoked implicitly when the block
     # terminates.
     def query(sql, bind_vars = [])
-      if block_given?
-        prepare(sql) { |stmt| yield stmt.execute(bind_vars) }
-      else
-        stmt = prepare(sql)
-        begin
-          stmt.execute(bind_vars)
-        rescue ::Exception # rubocop:disable Lint/RescueException
-          stmt.close unless stmt.closed?
-          raise
-        end
+      return prepare(sql) { |stmt| yield stmt.execute(bind_vars) } if block_given?
+
+      stmt = prepare(sql)
+      begin
+        stmt.execute(bind_vars)
+      # ::Exception (not bare rescue or SQLite3::Exception) so Interrupt/SignalException still close stmt.
+      rescue ::Exception # rubocop:disable Lint/RescueException
+        stmt.close unless stmt.closed?
+        raise
       end
     end
 
